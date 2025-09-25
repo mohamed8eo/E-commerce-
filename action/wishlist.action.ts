@@ -33,7 +33,7 @@ export async function removeProductFromWishlist(productId: string) {
 // Get all products in the current user's wishlist
 export async function getWishlistProducts() {
   const userId = await getDbUserId();
-  if (!userId) throw new Error("User not found");
+  if (!userId) return []; // unauthenticated -> empty wishlist
   const wishlist = await prisma.wishlist.findUnique({
     where: { userId },
     include: {
@@ -63,7 +63,7 @@ export async function getWishlistProducts() {
 // Check if a product is in the current user's wishlist
 export async function isProductInWishlist(productId: string) {
   const userId = await getDbUserId();
-  if (!userId) throw new Error("User not found");
+  if (!userId) return false;
   const wishlist = await prisma.wishlist.findUnique({ where: { userId } });
   if (!wishlist) return false;
   const item = await prisma.wishlistItem.findFirst({ where: { wishlistId: wishlist.id, productId } });

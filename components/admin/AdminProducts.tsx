@@ -31,6 +31,16 @@ interface Product {
   tags: string[]
 }
 
+type RawProduct = {
+  id: string
+  name: string
+  description?: string | null
+  price: number
+  stock: number
+  mainImage: string
+  tags: string[]
+}
+
 export default function AdminProducts() {
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
@@ -41,7 +51,7 @@ export default function AdminProducts() {
         const result = await getAdminProducts()
         if (result.success) {
           setProducts(
-            result.products.map((product: Product) => ({
+            result.products.map((product: RawProduct) => ({
               ...product,
               description: product.description ?? ""
             }) as Product)

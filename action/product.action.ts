@@ -1,6 +1,5 @@
 "use server";
 import prisma from '@/lib/prisma';
-import redis from '@/lib/redis';
 import { getDbUserId } from "./user.action";
 
 interface ProductWithImagesAndTags {
@@ -17,16 +16,6 @@ interface ProductWithImagesAndTags {
 }
 
 export async function GetAllProductFromDb() {
-  const cacheKey = 'all_products';
-  // Try to get from Redis cache
-  const cached = await redis.get(cacheKey);
-  if (cached) {
-    try {
-      return JSON.parse(cached);
-    } catch {
-      // If cache is corrupted, ignore and fetch from DB
-    }
-  }
 
   // Fetch from DB
   const products = await prisma.product.findMany({
@@ -63,24 +52,9 @@ export async function GetAllProductFromDb() {
     oldPrice: product.oldPrice,
     discount: product.discount,
   }));
-
-  // Cache result
-  await redis.set(cacheKey, JSON.stringify(transformedProducts), { EX: 60 * 60 }); // 1 hour
-
   return transformedProducts;
 }
 export async function GetAllProductFromDbImages() {
-  const cacheKey = 'all_products_images';
-  // Try to get from Redis cache
-  const cached = await redis.get(cacheKey);
-  if (cached) {
-    try {
-      return JSON.parse(cached);
-    } catch {
-      // If cache is corrupted, ignore and fetch from DB
-    }
-  }
-
   // Fetch from DB
   const products = await prisma.product.findMany({
     select: {
@@ -111,27 +85,16 @@ export async function GetAllProductFromDbImages() {
     rating: product.rating,
     reviews: product.reviews,
     images: product.images,
+    image: product.images[0]?.url || null,
     tags: product.tags.map(t => t.tag.name),
     oldPrice: product.oldPrice,
     discount: product.discount,
   }));
-
-  // Cache result
-  await redis.set(cacheKey, JSON.stringify(transformedProducts), { EX: 60 * 60 }); // 1 hour
-
   return transformedProducts;
 }
 
 export async function GetRandomProducts() {
-  const cacheKey = 'random_products_5_on_sale';
-  const cached = await redis.get(cacheKey);
-  if (cached) {
-    try {
-      return JSON.parse(cached);
-    } catch {
-      // If cache is corrupted, ignore and fetch from DB
-    }
-  }
+  // Fetch directly from DB (no Redis cache)
 
   // Fetch products that have a discount (on sale)
   const products = await prisma.product.findMany({
@@ -178,7 +141,6 @@ export async function GetRandomProducts() {
     discount: product.discount,
   }));
 
-  await redis.set(cacheKey, JSON.stringify(transformed), { EX: 60 * 60 * 24 * 2 }); // 2 days
   return transformed;
 }
 
@@ -227,7 +189,8 @@ export async function ClearCart() {
 export async function GetCartProducts() {
   const userId = await getDbUserId();
   if (!userId) {
-    throw new Error("User not found");
+    // If the request is unauthenticated, return an empty cart instead of throwing
+    return [];
   }
   const cart = await prisma.cart.findUnique({
     where: { userId },

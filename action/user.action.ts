@@ -1,7 +1,6 @@
 "use server";
 
 import prisma from "@/lib/prisma";
-import redis from "@/lib/redis";
 import { auth, currentUser } from "@clerk/nextjs/server";
 
 export async function getUserByClerkId(clerkId:string) {
@@ -45,15 +44,8 @@ export async function getDbUserId() {
   return user!.id;
 }
 
-// Fetch user info from DB by Clerk userId (for fast sidebar rendering, with Redis cache)
+// Fetch user info from DB by Clerk userId
 export async function getUserInfoFromDb(clerkId: string) {
-  const cacheKey = `user:${clerkId}`;
-  const cached = await redis.get(cacheKey);
-  if (cached) {
-    console.log('Sidebar: Redis cache hit');
-    return JSON.parse(cached);
-  }
-  console.log('Sidebar: Redis cache miss, fetching from DB');
   const userInfo = await prisma.user.findUnique({
     where: { clerkId },
     select: {
@@ -64,8 +56,5 @@ export async function getUserInfoFromDb(clerkId: string) {
       username: true,
     },
   });
-  if (userInfo) {
-    await redis.set(cacheKey, JSON.stringify(userInfo), { EX: 3600 }); // cache for 1 hour
-  }
   return userInfo;
 }
